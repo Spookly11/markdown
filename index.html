@@ -33,10 +33,12 @@ svg { display: block; flex: none; }
 
 /* background: placeholder until themes are added */
 #bg { position: fixed; inset: 0; z-index: 0; background:
-  radial-gradient(60% 40% at 12% 18%, #6f1ddb 0, transparent 70%),
+  radial-gradient(60% 40% at 12% 18%, var(--accent) 0, transparent 70%),
   radial-gradient(55% 35% at 92% 55%, #0e7c86 0, transparent 70%),
   radial-gradient(70% 40% at 28% 96%, #b4337a 0, transparent 70%), #111; }
 #bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(9,9,10,0.62), rgba(9,9,10,0.8)); }
+/* a chosen background picture replaces the glow */
+#bg.img { background-color: #09090a; background-size: cover; background-position: center; background-repeat: no-repeat; }
 
 /* liquid glass, same recipes as Groove and Gateway */
 .cloudy { background: color-mix(in srgb, var(--accent) 7%, rgba(16,22,24,0.52)); border: 1px solid rgba(255,255,255,0.18);
@@ -64,9 +66,23 @@ h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
 .grp { border-radius: 18px; overflow: hidden; border: 1.5px solid rgba(255,255,255,0.75); position: relative; }
 .item { position: relative; }
 .item + .item { border-top: 1px solid rgba(255,255,255,0.1); }
-.item .del { position: absolute; right: 0; top: 0; bottom: 0; width: 84px; background: #d9363e; color: #fff; font-weight: 600; font-size: 14px; visibility: hidden; overflow: hidden; white-space: nowrap; }
+/* swipe left: red Delete on the right. swipe right: Edit in the accent color on the left */
+.item .del { position: absolute; right: 0; top: 0; bottom: 0; width: 84px; background: #d9363e; color: #fff; font-weight: 600; font-size: 12px; visibility: hidden; overflow: hidden; white-space: nowrap;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; transition: background .2s; }
 .item.swiping .del, .item.open .del { visibility: visible; }
-.tk { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; min-height: 52px; touch-action: pan-y; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+.item.arm-del .del { align-items: flex-start; padding-left: 26px; background: #b91c27; }
+.item .edit { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 12px; visibility: hidden; overflow: hidden; white-space: nowrap;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding-left: 22px; }
+.item.swiping .edit, .item.editing .edit { visibility: visible; }
+.item .edit svg { transition: transform .2s cubic-bezier(.3,1.5,.5,1); }
+.item.arm-edit .edit svg { transform: scale(1.25); }
+.item.removing { overflow: hidden; transition: height .25s ease; }
+.item.removing + .item { border-top-color: transparent; }
+.item.pop { animation: pop .3s ease; }
+@keyframes pop { from { opacity: 0; } }
+.tk { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; min-height: 52px; touch-action: pan-y; cursor: pointer; outline: none; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .3s, background .15s; }
+.tk:not(.off):active { background: rgba(255,255,255,0.05); }
+.tk:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .item.swiping .tk { transition: none; }
 .tk .m { flex: 1; min-width: 0; padding-top: 1px; }
 .tk .n { font-size: 16px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
@@ -77,9 +93,8 @@ h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
 .tk .no { font-size: 13px; color: var(--dim); margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; transition: opacity .3s; }
 .tk .dy { font-size: 11.5px; color: var(--accent-text); margin-top: 3px; font-weight: 600; transition: opacity .3s; }
 .ck { width: 26px; height: 26px; border-radius: 13px; border: 2px solid rgba(255,255,255,0.5); flex: none; display: flex; align-items: center; justify-content: center; margin: -1px 0 0;
-  transition: background .25s, border-color .25s, transform .12s; position: relative; }
-.ck::before { content: ''; position: absolute; inset: -10px; }
-.ck:active { transform: scale(0.88); }
+  color: var(--on-accent); transition: background .25s, border-color .25s, transform .12s; }
+.tk:active .ck { transform: scale(0.88); }
 .ck svg { opacity: 0; transform: scale(.5); transition: opacity .2s, transform .25s cubic-bezier(.3,1.5,.5,1); }
 .done .ck { background: var(--accent); border-color: var(--accent); }
 .done .ck svg { opacity: 1; transform: none; }
@@ -95,6 +110,10 @@ h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
 .off-btn.open svg { transform: rotate(90deg); }
 .grp.offday { border-color: rgba(255,255,255,0.35); }
 .grp.offday .tk { opacity: .75; }
+/* Completed schoolwork: at most 6, the 6th cut off and fading out */
+.donegrp { border-color: rgba(255,255,255,0.45); }
+.donegrp.fade { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 46px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 46px), transparent); }
+.empty.small { padding: 20px 24px 6px; font-size: 14px; }
 .empty { text-align: center; color: var(--dim); padding: 48px 24px; line-height: 1.5; }
 .empty .big { color: var(--text); font-size: 18px; font-weight: 600; margin-bottom: 6px; }
 .hint { font-size: 12px; color: var(--dim); text-align: center; margin: 14px 10px 0; }
@@ -108,6 +127,18 @@ h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
 .row .val { font-size: 14px; color: var(--dim); }
 .row .chev { color: var(--dim); }
 .row.soon { opacity: .55; }
+.row.col { flex-direction: column; align-items: stretch; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { position: relative; width: 31px; height: 31px; border-radius: 16px; background: var(--c); border: 2px solid rgba(255,255,255,0.25); flex: none; cursor: pointer; transition: transform .15s; }
+.swatch:active { transform: scale(0.9); }
+.swatch.on { border-color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 45%, transparent); }
+.swatch.on::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 5px; background: #fff; }
+.swatch.custom:not(.on) { background: conic-gradient(#f43f5e, #f59e0b, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e); }
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; cursor: pointer; }
+.thumb { width: 44px; height: 56px; border-radius: 10px; flex: none; background: rgba(255,255,255,0.08) center/cover no-repeat; border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; color: var(--dim); }
+.bg-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.mini-btn { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 14px; font-weight: 600; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); flex: none; }
+.mini-btn.accent { background: var(--accent); color: var(--on-accent); border-color: rgba(255,255,255,0.25); }
 .time-in { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; padding: 6px 10px; font-size: 16px; color: var(--text); outline: none; min-width: 96px; text-align: center; -webkit-appearance: none; appearance: none; }
 .time-in::-webkit-date-and-time-value { text-align: center; }
 .version { text-align: center; font-size: 12px; color: var(--dim); margin: 28px 0 4px; line-height: 1.6; }
@@ -175,7 +206,7 @@ h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
 
 <nav id="nav" class="cloudy"><div id="nav-hl"></div><div id="nav-lens"></div>
   <button data-tab="daily" class="on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Daily</button>
-  <button data-tab="other"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor"/></svg>Other</button>
+  <button data-tab="other"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Schoolwork</button>
   <button data-tab="settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Settings</button>
 </nav>
 
@@ -184,6 +215,7 @@ h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
 <div id="dlg" class="dlg" role="dialog" aria-modal="true"></div>
 <div id="toast" class="cloudy" role="status"></div>
 <input type="file" id="f-json" accept=".json,application/json,text/plain" hidden>
+<input type="file" id="f-image" accept="image/*" hidden>
 </div>
 <script src="app.js"></script>
 </body>
