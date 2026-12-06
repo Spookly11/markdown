@@ -1,9 +1,9 @@
 'use strict';
 // Version: raise the middle number with every change to the app.
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 // Reminders: a small Cloudflare Worker (push-server folder, not part of this repo) sends the notifications.
-// Until PUSH_URL is filled in, Settings shows reminders as "coming soon".
-const PUSH_URL = '';
+// If PUSH_URL is empty, Settings shows reminders as "coming soon".
+const PUSH_URL = 'https://markdown-reminders.spookly11.workers.dev';
 const VAPID_PUBLIC = 'BBJU8ruYtUHQsuHQAn5JwqIwA7cUKGLUXmCtTtiSiM88Iyhu5-e3ogfu4DMX2Q8XsXNPMtx9HmS48e9q06YGJMA';
 // Markdown for iPhone: a home screen web app for to-do lists. Tasks live on the phone (localStorage);
 // the background picture lives in IndexedDB because it is too big for localStorage.
