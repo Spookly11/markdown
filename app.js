@@ -1,6 +1,10 @@
 'use strict';
 // Version: raise the middle number with every change to the app.
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
+// Reminders: a small Cloudflare Worker (push-server folder, not part of this repo) sends the notifications.
+// Until PUSH_URL is filled in, Settings shows reminders as "coming soon".
+const PUSH_URL = '';
+const VAPID_PUBLIC = 'BBJU8ruYtUHQsuHQAn5JwqIwA7cUKGLUXmCtTtiSiM88Iyhu5-e3ogfu4DMX2Q8XsXNPMtx9HmS48e9q06YGJMA';
 // Markdown for iPhone: a home screen web app for to-do lists. Tasks live on the phone (localStorage);
 // the background picture lives in IndexedDB because it is too big for localStorage.
 
@@ -84,13 +88,14 @@ const KEY = 'markdown-data';
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const DEFAULT_ACCENT = '#6f1ddb';
 const MAX_DONE = 6; // completed Schoolwork tasks kept at the bottom
-const emptyData = () => ({ version: 1, daily: [], other: [], settings: { resetTime: '04:00', accent: DEFAULT_ACCENT }, appVersion: '', versionSince: 0 });
+const emptyData = () => ({ version: 1, daily: [], other: [], settings: { resetTime: '04:00', accent: DEFAULT_ACCENT, remind: { on: false, time: '20:00' } }, appVersion: '', versionSince: 0 });
 let D = emptyData();
 function load() {
   try { const s = localStorage.getItem(KEY); if (s) D = normalize(JSON.parse(s)); } catch (e) { D = emptyData(); }
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { toast('Could not save on this phone'); }
+  syncReminderSoon();
 }
 function normalize(x) {
   const d = emptyData();
@@ -108,6 +113,8 @@ function normalize(x) {
   const s = x.settings || {};
   if (/^\d{2}:\d{2}$/.test(s.resetTime || '')) d.settings.resetTime = s.resetTime;
   if (/^#[0-9a-f]{6}$/i.test(s.accent || '')) d.settings.accent = s.accent.toLowerCase();
+  const r = s.remind || {};
+  d.settings.remind = { on: !!r.on, time: /^\d{2}:\d{2}$/.test(r.time || '') ? r.time : '20:00' };
   d.appVersion = str(x.appVersion, 20); d.versionSince = +x.versionSince || 0;
   return d;
 }
@@ -349,7 +356,7 @@ function drawSettings() {
     '<div class="card semi"><label class="row"><span class="lbl">New day starts at<small>Daily tasks uncheck themselves at this time</small></span>' +
     '<input type="time" class="time-in" id="s-reset" value="' + esc(D.settings.resetTime) + '"></label></div>' +
     '<div class="section-label">Notifications</div>' +
-    '<div class="card semi"><div class="row soon"><span class="lbl">Reminders<small>Coming in a later version</small></span></div></div>' +
+    remindCard() +
     '<div class="section-label">Backup</div>' +
     '<div class="card semi"><button class="row" data-act="export"><span class="lbl">Export tasks<small>Save a backup file (to Files, for example)</small></span><span class="chev">' + I.chev + '</span></button>' +
     '<button class="row" data-act="import"><span class="lbl">Import tasks<small>Replace everything with a backup file</small></span><span class="chev">' + I.chev + '</span></button></div>' +
@@ -443,6 +450,9 @@ function gestureMove(x, y) {
     G.item.querySelector('.tk').style.transform = 'translateX(' + tx + 'px)';
     G.item.querySelector('.edit').style.width = Math.max(0, tx) + 'px';
     G.item.querySelector('.del').style.width = Math.max(0, -tx) + 'px';
+    // only the side being uncovered is shown
+    G.item.classList.toggle('swipe-r', tx > 0);
+    G.item.classList.toggle('swipe-l', tx < 0);
     G.item.classList.toggle('arm-edit', tx >= EDIT_AT);
     G.item.classList.toggle('arm-del', tx <= -fullAt(w));
   } else if (G.mode === 'drag') {
@@ -462,7 +472,7 @@ function gestureEnd(cancel) {
   const mode = G.mode; G.item = null; G.mode = '';
   if (mode === 'swipe') {
     suppressClick();
-    item.classList.remove('swiping', 'arm-edit', 'arm-del');
+    item.classList.remove('swiping', 'swipe-r', 'swipe-l', 'arm-edit', 'arm-del');
     const tk = item.querySelector('.tk'), del = item.querySelector('.del'), ed = item.querySelector('.edit');
     const w = item.offsetWidth, tx = G.tx;
     if (!cancel && tx <= -fullAt(w)) { swipeDelete(item); return; }
@@ -589,6 +599,8 @@ document.getElementById('app').addEventListener('click', (e) => {
   else if (act.dataset.act === 'import') importTasks();
   else if (act.dataset.act === 'bg-pick') pickBackground();
   else if (act.dataset.act === 'bg-remove') removeBackground();
+  else if (act.dataset.act === 'remind-toggle') toggleReminders();
+  else if (act.dataset.act === 'remind-test') testReminder();
 });
 document.getElementById('app').addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('tk') && !e.target.classList.contains('off')) { e.preventDefault(); toggleCheck(e.target.parentElement); }
@@ -597,6 +609,10 @@ document.getElementById('app').addEventListener('change', (e) => {
   if (e.target.id === 's-reset' && /^\d{2}:\d{2}$/.test(e.target.value)) {
     D.settings.resetTime = e.target.value; save();
     toast('New day starts at ' + fmtTime12(D.settings.resetTime));
+  }
+  if (e.target.id === 's-remind' && /^\d{2}:\d{2}$/.test(e.target.value)) {
+    D.settings.remind.time = e.target.value; save(); syncReminderSoon(true);
+    toast('Reminder at ' + fmtTime12(D.settings.remind.time));
   }
 });
 document.getElementById('app').addEventListener('input', (e) => {
@@ -711,9 +727,90 @@ function importTasks() {
     const yes = await confirmDlg('Replace all tasks?', 'This replaces everything with the ' + plural(n.daily.length, 'daily task') + ' and ' + plural(n.other.length, 'schoolwork task') + ' in the file.', 'Replace', true);
     if (!yes) return;
     n.appVersion = D.appVersion; n.versionSince = D.versionSince;
+    n.settings.remind = D.settings.remind; // reminders are set up per phone, not taken from the file
     D = n; pruneDone(); save(); applyAccent(); draw(); toast('Tasks imported');
   };
   el.click();
+}
+
+// ---------- reminders (notifications) ----------
+// The phone signs up for push notifications and sends the reminder time plus the daily tasks (names, days,
+// when they were last checked) and how much schoolwork is left to the reminder server. At the reminder time the
+// server works out what's still left today and, if anything is, sends a notification.
+function remindCard() {
+  const r = D.settings.remind;
+  if (!PUSH_URL) return '<div class="card semi"><div class="row soon"><span class="lbl">Reminders<small>Coming in a later version</small></span></div></div>';
+  return '<div class="card semi">' +
+    '<button class="row" data-act="remind-toggle" role="switch" aria-checked="' + r.on + '"><span class="lbl">Reminders<small>A notification if daily tasks or schoolwork are left</small></span><span class="switch' + (r.on ? ' on' : '') + '"></span></button>' +
+    (r.on ? '<label class="row"><span class="lbl">Remind me at</span><input type="time" class="time-in" id="s-remind" value="' + esc(r.time) + '"></label>' +
+      '<button class="row" data-act="remind-test"><span class="lbl">Send a test notification</span><span class="chev">' + I.chev + '</span></button>' : '') +
+    '</div>';
+}
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function keyBytes(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+  const b = atob(s); return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+async function pushSub(create) {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub && create) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC) });
+  return sub;
+}
+async function postPush(path, body) {
+  const res = await fetch(PUSH_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error((await res.text().catch(() => '')) || 'The reminder service answered ' + res.status);
+  return res;
+}
+function reminderState(sub, changed) {
+  const r = D.settings.remind;
+  return {
+    subscription: sub.toJSON(), on: r.on, time: r.time, changed: !!changed,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone, resetTime: D.settings.resetTime,
+    daily: D.daily.map((t) => ({ name: t.name.slice(0, 80), days: t.days, doneOn: t.doneOn })),
+    schoolLeft: schoolTodo().length,
+  };
+}
+async function syncReminder(changed) {
+  if (!PUSH_URL || !D.settings.remind.on || !pushSupported()) return;
+  try { const sub = await pushSub(false); if (sub) await postPush('/save', reminderState(sub, changed)); } catch (e) { /* tried again on the next change or launch */ }
+}
+let remindTimer = 0, remindChanged = false;
+function syncReminderSoon(changed) {
+  if (!PUSH_URL || !D.settings.remind.on) return;
+  if (changed) remindChanged = true;
+  clearTimeout(remindTimer);
+  remindTimer = setTimeout(() => { const c = remindChanged; remindChanged = false; syncReminder(c); }, 2000);
+}
+async function toggleReminders() {
+  const r = D.settings.remind;
+  if (r.on) {
+    r.on = false; save(); drawSettings();
+    try { const sub = await pushSub(false); if (sub) await postPush('/remove', { endpoint: sub.endpoint }); } catch (e) {}
+    toast('Reminders off');
+    return;
+  }
+  if (!pushSupported()) { confirmDlg('Open Markdown from the home screen', 'Reminders only work in the app opened from its home screen icon, not in Safari.', 'OK'); return; }
+  // iOS only asks for permission straight after a tap, so this comes before anything else
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { confirmDlg('Notifications are blocked', 'Allow notifications for Markdown in the iPhone Settings app (Notifications → Markdown), then try again.', 'OK'); return; }
+  try {
+    const sub = await pushSub(true);
+    r.on = true;
+    await postPush('/save', reminderState(sub, true));
+    save(); drawSettings(); toast('Reminders on at ' + fmtTime12(r.time));
+  } catch (err) {
+    r.on = false; save(); drawSettings();
+    confirmDlg('Could not turn on reminders', (err && err.message) || String(err), 'OK');
+  }
+}
+async function testReminder() {
+  try {
+    const sub = await pushSub(false);
+    if (!sub) throw new Error('This phone is not signed up for notifications. Turn Reminders off and on again.');
+    await postPush('/test', { endpoint: sub.endpoint });
+    toast('Test sent. It should arrive in a few seconds.');
+  } catch (err) { confirmDlg('Test failed', (err && err.message) || String(err), 'OK'); }
 }
 
 // ---------- new day ----------
@@ -732,3 +829,5 @@ moveHighlight();
 draw();
 IDB.open().then(() => IDB.get('bg')).then((b) => { if (b) { showBg(b); if (V.tab === 'settings') drawSettings(); } }).catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+syncReminder(false);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncReminder(false); });

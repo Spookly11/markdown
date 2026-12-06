@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="Markdown">
 <meta name="theme-color" content="#09090a">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="icon" href="icon-192.png?v=2">
 <title>Markdown</title>
 <style>
 :root {
@@ -69,11 +69,14 @@ h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
 /* swipe left: red Delete on the right. swipe right: Edit in the accent color on the left */
 .item .del { position: absolute; right: 0; top: 0; bottom: 0; width: 84px; background: #d9363e; color: #fff; font-weight: 600; font-size: 12px; visibility: hidden; overflow: hidden; white-space: nowrap;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; transition: background .2s; }
-.item.swiping .del, .item.open .del { visibility: visible; }
-.item.arm-del .del { align-items: flex-start; padding-left: 26px; background: #b91c27; }
+.item.swipe-l .del, .item.open .del { visibility: visible; }
+.item.arm-del .del { align-items: flex-start; background: #b91c27; }
+.item.arm-del .del > * { margin-left: 26px; }
 .item .edit { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 12px; visibility: hidden; overflow: hidden; white-space: nowrap;
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding-left: 22px; }
-.item.swiping .edit, .item.editing .edit { visibility: visible; }
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
+/* the label is indented with margins, not padding, so a 0-wide strip really is invisible */
+.item .edit > * { margin-left: 22px; }
+.item.swipe-r .edit, .item.editing .edit { visibility: visible; }
 .item .edit svg { transition: transform .2s cubic-bezier(.3,1.5,.5,1); }
 .item.arm-edit .edit svg { transform: scale(1.25); }
 .item.removing { overflow: hidden; transition: height .25s ease; }
@@ -127,6 +130,10 @@ h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
 .row .val { font-size: 14px; color: var(--dim); }
 .row .chev { color: var(--dim); }
 .row.soon { opacity: .55; }
+.switch { width: 50px; height: 30px; border-radius: 15px; background: rgba(255,255,255,0.18); position: relative; flex: none; transition: background .2s; }
+.switch::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 12px; background: #fff; transition: transform .2s; }
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(20px); }
 .row.col { flex-direction: column; align-items: stretch; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { position: relative; width: 31px; height: 31px; border-radius: 16px; background: var(--c); border: 2px solid rgba(255,255,255,0.25); flex: none; cursor: pointer; transition: transform .15s; }
